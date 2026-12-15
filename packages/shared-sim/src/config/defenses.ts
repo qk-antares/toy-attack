@@ -78,7 +78,7 @@ export const DEFENSE_TOWERS: readonly DefenseTowerSpec[] = [
   },
   {
     kind: 'laser',
-    name: '雷射塔',
+    name: '激光塔',
     footprint: [3, 3],
     maxLevel: 12,
     countUnlockHqLevels: [4, 12],
