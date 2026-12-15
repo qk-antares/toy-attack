@@ -268,10 +268,12 @@ export class IsoRenderer {
     const dirSheet = dirSheetUrl ? this.getImage(dirSheetUrl) : null;
 
     if (animSheet) {
-      const fw = animSheet.naturalWidth / 4;
       const fh = animSheet.naturalHeight;
-      const phase = hashSeed(id) % 4;
-      const frameIdx = (Math.floor(now / 220) + phase) % 4;
+      const frameCount = Math.max(1, Math.round(animSheet.naturalWidth / fh));
+      const fw = animSheet.naturalWidth / frameCount;
+      const frameMs = frameCount >= 16 ? 45 : 220;
+      const phase = hashSeed(id) % frameCount;
+      const frameIdx = (Math.floor(now / frameMs) + phase) % frameCount;
       const drawH = drawW * (fh / fw);
       ctx.drawImage(animSheet, frameIdx * fw, 0, fw, fh, center.sx - drawW / 2, center.sy - drawH * 0.72, drawW, drawH);
     } else if (dirSheet) {
