@@ -13,13 +13,28 @@ export interface BasePayload {
   };
 }
 
+function safeStorageGet(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function safeStorageSet(key: string, val: string | null) {
+  try {
+    if (val === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, val);
+  } catch {
+    // Ignore storage errors in sandboxed iframes
+  }
+}
+
 export class GameApi {
-  token: string | null = localStorage.getItem('toy_attack_token');
+  token: string | null = (window as any).__TOY_PREVIEW_TOKEN__ || safeStorageGet('toy_attack_token');
 
   setToken(t: string | null) {
     this.token = t;
-    if (t) localStorage.setItem('toy_attack_token', t);
-    else localStorage.removeItem('toy_attack_token');
+    safeStorageSet('toy_attack_token', t);
   }
 
   private async req<T>(path: string, method = 'GET', body?: unknown): Promise<T> {

@@ -143,7 +143,14 @@ $('auth-form').onsubmit = async (e) => {
 $('btn-logout').onclick = () => {
   api.setToken(null);
   if (ws) ws.close();
-  location.reload();
+  ws = null;
+  myBase = null;
+  $('top-hud').classList.add('hidden');
+  $('bottom-dock').classList.add('hidden');
+  $('inspector-bar').classList.add('hidden');
+  $('chat-drawer').classList.add('hidden');
+  $('modal-backdrop').classList.add('hidden');
+  $('auth-overlay').classList.remove('hidden');
 };
 
 // Modal helpers

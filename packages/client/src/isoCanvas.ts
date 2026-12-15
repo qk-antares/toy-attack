@@ -20,10 +20,53 @@ const HERO_SPRITE_FILES: Record<string, string> = {
   iron: 'hero_04_tiepi.png',
 };
 
+// 4-frame cyclic animated building sprite sheets (768x192, 4x1 horizontal strip)
+const ANIM_BUILDING_SHEETS: Partial<Record<BuildingKind, string>> = {
+  brick_factory: '/assets/sheets/anim_brick_factory.png',
+  screw_factory: '/assets/sheets/anim_screw_factory.png',
+  crystal_factory: '/assets/sheets/anim_crystal_factory.png',
+  plastic_factory: '/assets/sheets/anim_plastic_factory.png',
+  laser: '/assets/sheets/anim_laser.png',
+};
+
+// 4-direction aiming defense turret sprite sheets (768x192, [SE, SW, NW, NE])
+const DIR_TURRET_SHEETS: Partial<Record<BuildingKind, string>> = {
+  gun: '/assets/sheets/dir_gun.png',
+  cannon: '/assets/sheets/dir_cannon.png',
+  scatter: '/assets/sheets/dir_scatter.png',
+  mortar: '/assets/sheets/dir_mortar.png',
+};
+
+// 4-direction isometric unit & hero sprite sheets ([SE, SW, NW, NE])
+const DIR_UNIT_SHEETS: Record<string, string> = {
+  kuangre: '/assets/sheets/unit_kuangre.png',
+  duyan: '/assets/sheets/unit_duyan.png',
+  judun: '/assets/sheets/unit_judun.png',
+  jiake: '/assets/sheets/unit_jiake.png',
+};
+
+const DIR_HERO_SHEETS: Record<string, string> = {
+  iron: '/assets/sheets/hero_iron.png',
+};
+
+function screenVecToDir4(dx: number, dy: number): number {
+  if (dx >= 0 && dy >= 0) return 0; // SE (down-right)
+  if (dx < 0 && dy >= 0) return 1;  // SW (down-left)
+  if (dx < 0 && dy < 0) return 2;   // NW (up-left)
+  return 3;                         // NE (up-right)
+}
+
+function hashSeed(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
 export class IsoRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private images = new Map<string, HTMLImageElement>();
+  private unitMotion = new Map<number, { sx: number; sy: number; dir: number }>();
 
   camX = 0;
   camY = 0;
@@ -184,6 +227,7 @@ export class IsoRenderer {
   }
 
   private drawBuildingSprite(
+    id: string,
     kind: BuildingKind,
     level: number,
     x: number,
@@ -195,29 +239,59 @@ export class IsoRenderer {
     stored?: number,
     selected?: boolean,
     sealed?: boolean,
+    aimDir?: number,
   ) {
     const ctx = this.ctx;
+    const now = performance.now();
     this.drawDiamond(
       x,
       y,
       w,
       h,
-      selected ? 'rgba(250, 204, 21, 0.35)' : 'rgba(15, 23, 42, 0.16)',
-      selected ? '#fde047' : 'rgba(255,255,255,0.18)',
+      selected ? 'rgba(250, 204, 21, 0.35)' : 'rgba(15, 23, 42, 0.12)',
+      selected ? '#fde047' : 'rgba(255,255,255,0.14)',
     );
 
-    const spriteName = kind === 'hq' && level >= 5 ? 'hq_high' : BUILDING_CATALOG[kind].spriteKey;
-    const img = this.getImage(`/assets/sprites/bld_${spriteName}.png`);
     const center = this.gridToScreen(x + w / 2, y + h / 2);
-    const drawW = Math.max(w, h) * TILE_W * 0.72 * this.zoom;
+    const scaleFactor = kind === 'hq' ? 0.92 : kind === 'wall' ? 0.85 : 0.84;
+    const drawW = Math.max(w, h) * TILE_W * scaleFactor * this.zoom;
 
-    if (img) {
-      const aspect = img.naturalHeight / img.naturalWidth;
-      const drawH = drawW * aspect;
-      ctx.drawImage(img, center.sx - drawW / 2, center.sy - drawH * 0.74, drawW, drawH);
+    // Soft isometric ground contact shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(center.sx, center.sy + 3 * this.zoom, drawW * 0.44, drawW * 0.21, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const animSheetUrl = ANIM_BUILDING_SHEETS[kind];
+    const dirSheetUrl = DIR_TURRET_SHEETS[kind];
+    const animSheet = animSheetUrl ? this.getImage(animSheetUrl) : null;
+    const dirSheet = dirSheetUrl ? this.getImage(dirSheetUrl) : null;
+
+    if (animSheet) {
+      const fw = animSheet.naturalWidth / 4;
+      const fh = animSheet.naturalHeight;
+      const phase = hashSeed(id) % 4;
+      const frameIdx = (Math.floor(now / 220) + phase) % 4;
+      const drawH = drawW * (fh / fw);
+      ctx.drawImage(animSheet, frameIdx * fw, 0, fw, fh, center.sx - drawW / 2, center.sy - drawH * 0.72, drawW, drawH);
+    } else if (dirSheet) {
+      const fw = dirSheet.naturalWidth / 4;
+      const fh = dirSheet.naturalHeight;
+      const phase = hashSeed(id) % 4;
+      const dirIdx = aimDir !== undefined ? aimDir : (Math.floor(now / 2200) + phase) % 4;
+      const drawH = drawW * (fh / fw);
+      ctx.drawImage(dirSheet, dirIdx * fw, 0, fw, fh, center.sx - drawW / 2, center.sy - drawH * 0.72, drawW, drawH);
     } else {
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(center.sx - 12, center.sy - 20, 24, 20);
+      const spriteName = kind === 'hq' && level >= 5 ? 'hq_high' : BUILDING_CATALOG[kind].spriteKey;
+      const img = this.getImage(`/assets/sprites/bld_${spriteName}.png`);
+      if (img) {
+        const aspect = img.naturalHeight / img.naturalWidth;
+        const drawH = drawW * aspect;
+        ctx.drawImage(img, center.sx - drawW / 2, center.sy - drawH * 0.72, drawW, drawH);
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(center.sx - 12, center.sy - 20, 24, 20);
+      }
     }
 
     // Level tag
@@ -303,7 +377,7 @@ export class IsoRenderer {
     const sorted = [...base.buildings].sort((a, b) => a.x + a.y - (b.x + b.y));
     for (const b of sorted) {
       const [w, h] = BUILDING_CATALOG[b.kind].footprint;
-      this.drawBuildingSprite(b.kind, b.level, b.x, b.y, w, h, undefined, undefined, b.stored, b.id === this.selectedBuildingId);
+      this.drawBuildingSprite(b.id, b.kind, b.level, b.x, b.y, w, h, undefined, undefined, b.stored, b.id === this.selectedBuildingId);
     }
 
     // Placement or Move preview
@@ -335,40 +409,92 @@ export class IsoRenderer {
         continue;
       }
       if ((b.kind === 'mine' || b.kind === 'air_mine') && !b.triggered) continue;
-      this.drawBuildingSprite(b.kind, b.level, b.x, b.y, b.w, b.h, b.hp, b.maxHp, undefined, false, b.sealed);
+      let aimDir: number | undefined;
+      if (DIR_TURRET_SHEETS[b.kind]) {
+        const bc = this.gridToScreen(b.x + b.w / 2, b.y + b.h / 2);
+        let bestDist = Infinity;
+        let bestVec: { dx: number; dy: number } | null = null;
+        for (const u of sim.units) {
+          if (u.dead || u.team !== 'attacker') continue;
+          const up = this.gridToScreen(u.x, u.y);
+          const dx = up.sx - bc.sx;
+          const dy = up.sy - bc.sy;
+          const d = dx * dx + dy * dy;
+          if (d < bestDist) {
+            bestDist = d;
+            bestVec = { dx, dy };
+          }
+        }
+        if (bestVec) aimDir = screenVecToDir4(bestVec.dx, bestVec.dy);
+      }
+      this.drawBuildingSprite(b.id, b.kind, b.level, b.x, b.y, b.w, b.h, b.hp, b.maxHp, undefined, false, b.sealed, aimDir);
     }
 
-    // Draw live units & heroes
+    // Draw live units & heroes with 4-direction sprite sheets & stride animation
     const sortedUnits = sim.units.filter((u) => !u.dead).sort((a, b) => a.x + a.y - (b.x + b.y));
     const ctx = this.ctx;
+    const now = performance.now();
     for (const u of sortedUnits) {
       const pos = this.gridToScreen(u.x, u.y);
+      const prev = this.unitMotion.get(u.uid);
+      let dir = prev?.dir ?? 0;
+      let moving = false;
+      if (prev) {
+        const mdx = pos.sx - prev.sx;
+        const mdy = pos.sy - prev.sy;
+        if (mdx * mdx + mdy * mdy > 0.25) {
+          dir = screenVecToDir4(mdx, mdy);
+          moving = true;
+        }
+      }
+      this.unitMotion.set(u.uid, { sx: pos.sx, sy: pos.sy, dir });
+
+      const phase = (u.uid % 100) * 0.1;
+      const bob = moving ? Math.abs(Math.sin(now * 0.015 + phase)) * 4.5 * this.zoom : 0;
+      const atkPulse = u.isAttacking ? Math.sin(now * 0.025 + phase) * 2.2 * this.zoom : 0;
       const airOffset = u.isAir ? -22 * this.zoom : 0;
-      const size = (u.isHero ? 44 : 28) * this.zoom;
+      const size = (u.isHero ? 58 : 42) * this.zoom;
 
       // Ground shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
       ctx.beginPath();
-      ctx.ellipse(pos.sx, pos.sy, size * 0.35, size * 0.18, 0, 0, Math.PI * 2);
+      ctx.ellipse(pos.sx, pos.sy + 2 * this.zoom, size * 0.32, size * 0.15, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
       if (u.stealthWhileMoving && !u.isAttacking) ctx.globalAlpha = 0.4;
 
-      const imgUrl = u.isHero && HERO_SPRITE_FILES[u.entityId]
-        ? `/assets/sprites/${HERO_SPRITE_FILES[u.entityId]}`
-        : UNIT_PORTRAIT_FILES[u.entityId]
-        ? `/assets/units/${UNIT_PORTRAIT_FILES[u.entityId]}`
-        : null;
-      const img = imgUrl ? this.getImage(imgUrl) : null;
-
-      if (img) {
-        ctx.drawImage(img, pos.sx - size / 2, pos.sy - size + airOffset, size, size);
+      const sheetUrl = u.isHero ? DIR_HERO_SHEETS[u.entityId] : DIR_UNIT_SHEETS[u.entityId];
+      const sheet = sheetUrl ? this.getImage(sheetUrl) : null;
+      if (sheet) {
+        const fw = sheet.naturalWidth / 4;
+        const fh = sheet.naturalHeight;
+        ctx.drawImage(
+          sheet,
+          dir * fw,
+          0,
+          fw,
+          fh,
+          pos.sx - size / 2 + atkPulse * 0.5,
+          pos.sy - size * 0.88 + airOffset - bob,
+          size,
+          size,
+        );
       } else {
-        ctx.fillStyle = u.team === 'attacker' ? '#38bdf8' : '#f97316';
-        ctx.beginPath();
-        ctx.arc(pos.sx, pos.sy - 10 + airOffset, size * 0.35, 0, Math.PI * 2);
-        ctx.fill();
+        const imgUrl = u.isHero && HERO_SPRITE_FILES[u.entityId]
+          ? `/assets/sprites/${HERO_SPRITE_FILES[u.entityId]}`
+          : UNIT_PORTRAIT_FILES[u.entityId]
+          ? `/assets/units/${UNIT_PORTRAIT_FILES[u.entityId]}`
+          : null;
+        const img = imgUrl ? this.getImage(imgUrl) : null;
+        if (img) {
+          ctx.drawImage(img, pos.sx - size / 2, pos.sy - size + airOffset - bob, size, size);
+        } else {
+          ctx.fillStyle = u.team === 'attacker' ? '#38bdf8' : '#f97316';
+          ctx.beginPath();
+          ctx.arc(pos.sx, pos.sy - 10 + airOffset, size * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
 
