@@ -1,0 +1,21 @@
+{
+  "name": "toy-attack-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "《玩具战争》(Toy Attack) 多人复刻工程（共享仿真引擎 + 权威服务端 + 2.5D等距客户端）",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build:sim": "npm run build -w @toy-attack/shared-sim",
+    "build:server": "npm run build -w @toy-attack/server",
+    "build:client": "npm run build -w @toy-attack/client",
+    "build": "npm run build:sim && npm run build:server && npm run build:client",
+    "test:sim": "npm run test -w @toy-attack/shared-sim",
+    "test:e2e": "npm run test:e2e -w @toy-attack/server",
+    "start": "node packages/server/dist/index.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

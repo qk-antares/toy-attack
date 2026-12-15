@@ -1,0 +1,13 @@
+services:
+  toy-attack:
+    build: .
+    container_name: toy-attack-server
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - TOY_ATTACK_SECRET=replace-with-your-strong-secret
+      - TOY_ATTACK_DATA_FILE=/app/data/world-state.json
+    volumes:
+      - ./server-data:/app/data

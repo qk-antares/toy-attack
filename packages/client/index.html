@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>玩具战争 · Toy Attack 多人复刻版</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Resource HUD -->
+    <header id="top-hud" class="hidden">
+      <div class="cmd-badge">
+        <span class="cmd-star">★</span>
+        <div>
+          <div id="hud-name" class="cmd-name">指挥官</div>
+          <div id="hud-meta" class="cmd-sub">HQ Lv.1 · 奖杯 100</div>
+        </div>
+      </div>
+
+      <div class="res-grid">
+        <div class="res-pill res-brick"><span class="res-icon">🧱</span><span class="res-label">积木</span><strong id="res-brick">0</strong></div>
+        <div class="res-pill res-screw"><span class="res-icon">🔩</span><span class="res-label">螺丝</span><strong id="res-screw">0</strong></div>
+        <div class="res-pill res-crystal"><span class="res-icon">💎</span><span class="res-label">水晶</span><strong id="res-crystal">0</strong></div>
+        <div class="res-pill res-plastic"><span class="res-icon">🟩</span><span class="res-label">塑料</span><strong id="res-plastic">0</strong></div>
+      </div>
+
+      <div class="hud-right">
+        <div class="online-pill"><span class="dot"></span>在线 <strong id="hud-online">1</strong></div>
+        <button id="btn-logout" class="btn-mini">切换账号</button>
+      </div>
+    </header>
+
+    <!-- Battle Top Bar (shown only during live attack) -->
+    <div id="battle-hud" class="hidden">
+      <div class="battle-info">
+        <strong id="battle-target-name">正在进攻...</strong>
+        <span>摧毁率 <b id="battle-pct">0%</b></span>
+        <span>掠夺: 🧱<b id="loot-brick">0</b> 🔩<b id="loot-screw">0</b> 💎<b id="loot-crystal">0</b> 🟩<b id="loot-plastic">0</b></span>
+      </div>
+      <div class="battle-actions">
+        <button id="btn-battle-finish" class="btn-danger">结束战斗并结算</button>
+      </div>
+    </div>
+
+    <!-- Selected Building Inspector (bottom-left) -->
+    <div id="inspector-bar" class="hidden">
+      <div id="inspector-title" class="insp-title">建筑</div>
+      <div id="inspector-sub" class="insp-sub"></div>
+      <div class="insp-btns">
+        <button id="btn-insp-upgrade" class="btn-primary">升级</button>
+        <button id="btn-insp-move" class="btn-secondary">移动位置</button>
+        <button id="btn-insp-close" class="btn-mini">关闭</button>
+      </div>
+    </div>
+
+    <!-- Placement Banner -->
+    <div id="placement-banner" class="hidden">
+      <span id="placement-text">点击地图空地放置建筑</span>
+      <button id="btn-cancel-place" class="btn-danger">取消</button>
+    </div>
+
+    <!-- Bottom Action Dock (Base Mode) -->
+    <footer id="bottom-dock" class="hidden">
+      <div class="dock-left">
+        <button id="btn-chat-toggle" class="dock-btn">💬 世界频道</button>
+        <button id="btn-logs" class="dock-btn">📜 战报</button>
+      </div>
+      <div class="dock-right">
+        <button id="btn-collect" class="dock-btn dock-green">⚡ 收取资源</button>
+        <button id="btn-barracks" class="dock-btn">🏭 士兵工厂</button>
+        <button id="btn-heroes" class="dock-btn">🤖 英雄大厅</button>
+        <button id="btn-build" class="dock-btn dock-amber">🔨 建造</button>
+        <button id="btn-battlefield" class="dock-btn dock-blue">🌍 战场</button>
+      </div>
+    </footer>
+
+    <!-- Battle Troop Deployment Bar -->
+    <footer id="deploy-dock" class="hidden">
+      <div id="deploy-cards" class="deploy-cards"></div>
+    </footer>
+
+    <!-- World Chat Drawer -->
+    <aside id="chat-drawer" class="hidden">
+      <div class="drawer-head">
+        <span>世界频道 &amp; 全服战报</span>
+        <button id="btn-chat-close" class="btn-mini">✕</button>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" type="text" placeholder="发送全服消息..." maxlength="200" autocomplete="off" />
+        <button type="submit" class="btn-primary">发送</button>
+      </form>
+    </aside>
+
+    <!-- Generic Modal -->
+    <div id="modal-backdrop" class="hidden">
+      <div class="modal-box">
+        <div class="modal-head">
+          <h2 id="modal-title">面板</h2>
+          <button id="btn-modal-close" class="btn-danger">✕</button>
+        </div>
+        <div id="modal-tabs" class="modal-tabs hidden"></div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Auth Overlay -->
+    <div id="auth-overlay">
+      <div class="auth-panel">
+        <div class="auth-logo">玩具战争 · TOY ATTACK</div>
+        <p class="auth-sub">2.5D 等距基地建设 · 13 常规兵种 · 6 大英雄 · 多人实时联机对战</p>
+        <div class="auth-tabs">
+          <button id="tab-login" class="active">登录</button>
+          <button id="tab-register">注册新指挥官</button>
+        </div>
+        <form id="auth-form">
+          <input id="auth-user" type="text" placeholder="指挥官名称（2-20字符）" required minlength="2" maxlength="20" />
+          <input id="auth-pass" type="password" placeholder="密码（至少4位）" required minlength="4" />
+          <div id="auth-error" class="auth-error"></div>
+          <button id="auth-submit" type="submit" class="btn-primary auth-go">进入基地</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
